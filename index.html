@@ -153,7 +153,12 @@ function renderHistory() {
 "<p>Signal MACD : " + item.macdSignal.toFixed(4) + "</p>" +
 "<p>Moyenne mobile 20 jours : " + item.mm20.toFixed(2) + "</p>" +
 "<p>Moyenne mobile 50 jours : " + item.mm50.toFixed(2) + "</p>" +
-  "<p>Signal : " + item.signal + "</p>" +
+  "<p><strong>Tendance :</strong> " +
+"<span style='color:" +
+(item.trend === "Haussière" ? "#35c98a" :
+ item.trend === "Baissière" ? "#f07171" : "#e6ae45") +
+"'>" + item.trend + "</span></p>" +
+"<p><strong>Signal :</strong> " + item.signal + "</p>" +
   "</div>"
  ).join("");
 }
