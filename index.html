@@ -352,7 +352,12 @@ async function scan() {
 
   // Le cours affiché reste celui de /quote
   const signal = analysis.signal;
-
+const conditions = [
+ "Cours au-dessus MM20 : " + (analysis.price > analysis.mm20 ? "Oui" : "Non"),
+ "MM20 au-dessus MM50 : " + (analysis.mm20 > analysis.mm50 ? "Oui" : "Non"),
+ "MACD positif : " + (analysis.macd.macd > analysis.macd.signal ? "Oui" : "Non"),
+ "RSI entre 50 et 70 : " + (analysis.rsi >= 50 && analysis.rsi < 70 ? "Oui" : "Non")
+];
   pending.signal = signal;
   pending.analysis = analysis;
 saveAnalysis(asset, analysis);
