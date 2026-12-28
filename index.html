@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Bourse-Pilot-v3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#f1f5f9;font-family:Arial,sans-serif}
+header{padding:22px 18px;background:#172337;border-bottom:1px solid #29374d}
+h1{font-size:23px;margin:0}
+header p{color:#9eacc1;font-size:13px;margin:7px 0 0}
+main{padding:18px;max-width:700px;margin:auto}
+h2{font-size:18px;margin:24px 0 12px}
+.card{background:#1b293d;border:1px solid #30415a;border-radius:13px;padding:16px;margin-bottom:12px}
+.label{color:#9eacc1;font-size:13px}
+.amount{font-size:28px;font-weight:bold;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:9px;padding:12px 15px;font-weight:bold;cursor:pointer;background:#3478f6;color:white}
+button.secondary{background:#33445d}
+button.danger{background:#a83c49}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid #40516a;background:#101827;color:white;margin:7px 0 12px}
+.signal{border-left:4px solid #e6ae45}
+.small{font-size:12px;color:#9eacc1}
+.status{color:#e6ae45;font-size:13px}
+footer{text-align:center;color:#718096;font-size:12px;padding:25px}
+</style>
+</head>
+<body>
+<header>
+<h1>📈 Bourse-Pilot-v3</h1>
+<p>Ton simulateur de trading intelligent</p>
+</header>
+
+<main>
+<div class="grid">
+<div class="card">
+<div class="label">Capital virtuel</div>
+<div class="amount" id="capital">10 000 €</div>
+</div>
+<div class="card">
+<div class="label">Positions ouvertes</div>
+<div class="amount" id="positions">0</div>
+</div>
+</div>
+
+<h2>🔎 Scanner de marché</h2>
+<div class="card">
+<p class="small">Exemples fictifs pour tester l'application. Aucune donnée boursière en direct.</p>
+<label for="asset">Choisir un actif</label>
+<select id="asset">
+<option value="ETF Monde">ETF Monde</option>
+<option value="Apple">Apple</option>
+<option value="Nvidia">Nvidia</option>
+<option value="TotalEnergies">TotalEnergies</option>
+</select>
+<button onclick="scan()">Analyser l'actif</button>
+<div id="scanResult"></div>
+</div>
+
+<h2>📝 Validation des signaux</h2>
+<div id="signals">
+<div class="card signal">
+<strong>En attente d'analyse</strong>
+<p class="small">Lance un scan pour afficher une proposition.</p>
+</div>
+</div>
+
+<h2>💼 Portefeuille virtuel</h2>
+<div class="card">
+<div id="portfolio">Aucune position pour le moment.</div>
+</div>
+
+<h2>🛡️ Gestion du risque</h2>
+<div class="card">
+<label for="risk">Risque maximum par opération (%)</label>
+<input id="risk" type="number" min="0.1" max="5" step="0.1" value="1">
+<p class="small">La limite est fixée à 1 % par défaut. Les ordres restent simulés.</p>
+</div>
+</main>
+
+<footer>
+Bourse-Pilot-v3 · Mode simulation uniquement · Pas de connexion à un courtier
+</footer>
+
+<script>
+let capital = 10000;
+let positions = [];
+let pending = null;
+
+function euro(value){
+ return value.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+}
+
+function scan(){
+ const asset=document.getElementById("asset").value;
+ const examples={
+  "ETF Monde":{price:100,signal:"Surveillance"},
+  "Apple":{price:200,signal:"Surveillance"},
+  "Nvidia":{price:140,signal:"Surveillance"},
+  "TotalEnergies":{price:60,signal:"Surveillance"}
+ };
+ const data=examples[asset];
+ pending={asset:asset,price:data.price};
+ document.getElementById("scanResult").innerHTML=
+  '<p><strong>'+asset+'</strong></p>'+
+  '<p>Prix fictif : '+euro(data.price)+'</p>'+
+  '<p class="status">Signal : '+data.signal+'</p>'+
+  '<p class="small">Données de démonstration, pas un conseil d’investissement.</p>'+
+  '<button onclick="approve()">Valider un achat virtuel</button>';
+}
+
+function approve(){
+ if(!pending)return;
+ const risk=Number(document.getElementById("risk").value);
+ if(!Number.isFinite(risk)||risk<=0||risk>5){
+  alert("Choisis un risque entre 0,1 % et 5 %.");
+  return;
+ }
+ const amount=capital*risk/100;
+ if(amount>capital){
+  alert("Capital insuffisant.");
+  return;
+ }
+ positions.push({asset:pending.asset,price:pending.price,amount:amount});
+ capital-=amount;
+ pending=null;
+ document.getElementById("scanResult").innerHTML="<p class='status'>Ordre virtuel validé.</p>";
+ update();
+}
+
+function update(){
+ document.getElementById("capital").textContent=euro(capital);
+ document.getElementById("positions").textContent=positions.length;
+ const portfolio=document.getElementById("portfolio");
+ if(positions.length===0){
+  portfolio.textContent="Aucune position pour le moment.";
+  return;
+ }
+ portfolio.innerHTML=positions.map((p,i)=>
+  '<div class="card"><strong>'+p.asset+'</strong>'+
+  '<p class="small">Prix fictif : '+euro(p.price)+'</p>'+
+  '<p>Montant simulé : '+euro(p.amount)+'</p>'+
+  '<button class="danger" onclick="closePosition('+i+')">Clôturer</button></div>'
+ ).join("");
+}
+
+function closePosition(i){
+ capital+=positions[i].amount;
+ positions.splice(i,1);
+ update();
+}
+</script>
+</body>
+</html>
