@@ -440,6 +440,10 @@ result.innerHTML =
 
  "<div class='card'>" +
  "<h3>Notre conclusion</h3>" +
+ "<h3>Pourquoi ce signal ?</h3>" +
+"<ul>" +
+conditions.map(condition => "<li>" + condition + "</li>").join("") +
+"</ul>" +
  "<p>" + analysis.explanation + "</p>" +
  "<p class='small'>Indicateurs indicatifs, sans garantie de résultat.</p>" +
  "<button onclick='approve()'>Valider un achat virtuel</button>" +
