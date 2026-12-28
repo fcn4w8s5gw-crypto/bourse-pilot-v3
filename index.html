@@ -149,10 +149,10 @@ function renderHistory() {
   "<p class='small'>" + item.date + "</p>" +
   "<p>Prix : " + item.price.toFixed(2) + " USD</p>" +
   "<p>RSI : " + item.rsi.toFixed(2) + "</p>" +
-  "<p>MACD : " + item.macd.toFixed(4) + "</p>" +
-"<p>Signal MACD : " + item.macdSignal.toFixed(4) + "</p>" +
-"<p>Moyenne mobile 20 jours : " + item.mm20.toFixed(2) + "</p>" +
-"<p>Moyenne mobile 50 jours : " + item.mm50.toFixed(2) + "</p>" +
+ "<p>MACD : " + (item.macd != null ? item.macd.toFixed(4) : "—") + "</p>" +
+"<p>Signal MACD : " + (item.macdSignal != null ? item.macdSignal.toFixed(4) : "—") + "</p>" +
+"<p>Moyenne mobile 20 jours : " + (item.mm20 != null ? item.mm20.toFixed(2) : "—") + "</p>" +
+"<p>Moyenne mobile 50 jours : " + (item.mm50 != null ? item.mm50.toFixed(2) : "—") + "</p>" +
   "<p><strong>Tendance :</strong> " +
 "<span style='color:" +
 (item.trend === "Haussière" ? "#35c98a" :
