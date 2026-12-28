@@ -120,6 +120,11 @@ macd: analysis.macd.macd,
 macdSignal: analysis.macd.signal,
 mm20: analysis.mm20,
 mm50: analysis.mm50,
+trend: analysis.price > analysis.mm20 && analysis.mm20 > analysis.mm50
+ ? "Haussière"
+ : analysis.price < analysis.mm20 && analysis.mm20 < analysis.mm50
+ ? "Baissière"
+ : "Mitigée",
 signal: analysis.signal
  });
 
