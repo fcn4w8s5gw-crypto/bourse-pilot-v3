@@ -94,23 +94,57 @@ function euro(value){
  return value.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
 }
 
-function scan(){
+
+async function scan(){
  const asset=document.getElementById("asset").value;
- const examples={
-  "ETF Monde":{price:100,signal:"Surveillance"},
-  "Apple":{price:200,signal:"Surveillance"},
-  "Nvidia":{price:140,signal:"Surveillance"},
-  "TotalEnergies":{price:60,signal:"Surveillance"}
+
+ const symbols={
+  "Apple":"AAPL",
+  "Nvidia":"NVDA",
+  "TotalEnergies":"TTE.PA"
  };
- const data=examples[asset];
- pending={asset:asset,price:data.price};
+
+ const symbol=symbols[asset];
+
+ if(!symbol){
+  alert("Le symbole de cet ETF doit encore être configuré.");
+  return;
+ }
+
  document.getElementById("scanResult").innerHTML=
-  '<p><strong>'+asset+'</strong></p>'+
-  '<p>Prix fictif : '+euro(data.price)+'</p>'+
-  '<p class="status">Signal : '+data.signal+'</p>'+
-  '<p class="small">Données de démonstration, pas un conseil d’investissement.</p>'+
-  '<button onclick="approve()">Valider un achat virtuel</button>';
+  "<p>Récupération du cours réel...</p>";
+
+ try{
+  const response=await fetch(
+   "https://bourse-pilot-api.rdb688ts4n.workers.dev/quote?symbol="+symbol
+  );
+
+  const data=await response.json();
+
+  if(!response.ok || !data.price){
+   throw new Error(data.message || data.code || "Cours indisponible");
+  }
+
+  pending={
+   asset:asset,
+   price:Number(data.price),
+   currency:data.currency || "USD"
+  };
+
+  document.getElementById("scanResult").innerHTML=
+   '<p><strong>'+asset+'</strong></p>'+
+   '<p>Dernier cours : '+pending.price.toFixed(2)+' '+pending.currency+'</p>'+
+   '<p class="status">Signal : Surveillance</p>'+
+   '<p class="small">Cours récupéré via Twelve Data. Pas un conseil d’investissement.</p>'+
+   '<button onclick="approve()">Valider un achat virtuel</button>';
+
+ }catch(error){
+  pending=null;
+  document.getElementById("scanResult").innerHTML=
+   "<p>Impossible de récupérer le cours : "+error.message+"</p>";
+ }
 }
+
 
 function approve(){
  if(!pending)return;
@@ -124,7 +158,7 @@ function approve(){
   alert("Capital insuffisant.");
   return;
  }
- positions.push({asset:pending.asset,price:pending.price,amount:amount});
+positions.push({asset:pending.asset,price:pending.price,currency:pending.currency,amount:amount}); 
  capital-=amount;
  pending=null;
  document.getElementById("scanResult").innerHTML="<p class='status'>Ordre virtuel validé.</p>";
@@ -141,7 +175,7 @@ function update(){
  }
  portfolio.innerHTML=positions.map((p,i)=>
   '<div class="card"><strong>'+p.asset+'</strong>'+
-  '<p class="small">Prix fictif : '+euro(p.price)+'</p>'+
+  '<p class="small">Dernier cours : '+p.price.toFixed(2)+' '+(p.currency || "USD")+'</p>'+
   '<p>Montant simulé : '+euro(p.amount)+'</p>'+
   '<button class="danger" onclick="closePosition('+i+')">Clôturer</button></div>'
  ).join("");
