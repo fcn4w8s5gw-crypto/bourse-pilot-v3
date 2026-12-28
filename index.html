@@ -119,7 +119,7 @@ async function scan(){
    "https://bourse-pilot-api.rdb688ts4n.workers.dev/quote?symbol="+symbol
   );
 
-  const data=await response.json();
+  console.log("Réponse Twelve Data :",data);
 
   const marketPrice=Number(data.close);
 
