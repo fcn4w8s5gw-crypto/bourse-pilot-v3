@@ -94,6 +94,8 @@ let capital = 10000;
 let positions = [];
 let pending = null;
 
+let analyses = JSON.parse(localStorage.getItem("bourseAnalyses") || "[]");
+
 const API = "https://bourse-pilot-api.rdb688ts4n.workers.dev";
 
 function euro(value) {
