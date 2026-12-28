@@ -110,7 +110,40 @@ function formatNumber(value) {
   ? value.toFixed(2)
   : "Indisponible";
 }
+function saveAnalysis(asset, analysis) {
+ analyses.unshift({
+  asset: asset,
+  date: new Date().toLocaleString("fr-FR"),
+  price: analysis.price,
+  rsi: analysis.rsi,
+  signal: analysis.signal
+ });
 
+ analyses = analyses.slice(0, 20);
+
+ localStorage.setItem("bourseAnalyses", JSON.stringify(analyses));
+
+ renderHistory();
+}
+
+function renderHistory() {
+ const history = document.getElementById("history");
+
+ if (!analyses.length) {
+  history.textContent = "Aucune analyse enregistrée.";
+  return;
+ }
+
+ history.innerHTML = analyses.map(item =>
+  "<div class='card'>" +
+  "<strong>" + item.asset + "</strong>" +
+  "<p class='small'>" + item.date + "</p>" +
+  "<p>Prix : " + item.price.toFixed(2) + " USD</p>" +
+  "<p>RSI : " + item.rsi.toFixed(2) + "</p>" +
+  "<p>Signal : " + item.signal + "</p>" +
+  "</div>"
+ ).join("");
+}
 // Moyenne mobile simple
 function sma(values, period) {
  if (values.length < period) return null;
