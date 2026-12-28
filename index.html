@@ -86,111 +86,317 @@ Bourse-Pilot-v3 · Mode simulation uniquement · Pas de connexion à un courtier
 </footer>
 
 <script>
+
 let capital = 10000;
 let positions = [];
 let pending = null;
 
-function euro(value){
- return value.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+const API = "https://bourse-pilot-api.rdb688ts4n.workers.dev";
+
+function euro(value) {
+ return value.toLocaleString("fr-FR", {
+  style: "currency",
+  currency: "EUR"
+ });
 }
 
+function formatNumber(value) {
+ return Number.isFinite(value)
+  ? value.toFixed(2)
+  : "Indisponible";
+}
 
-async function scan(){
- const asset=document.getElementById("asset").value;
+// Moyenne mobile simple
+function sma(values, period) {
+ if (values.length < period) return null;
+ const last = values.slice(-period);
+ return last.reduce((a, b) => a + b, 0) / period;
+}
 
- const symbols={
-  "Apple":"AAPL",
-  "Nvidia":"NVDA",
- "TotalEnergies":"TTE"
+// Moyenne mobile exponentielle
+function emaSeries(values, period) {
+ const multiplier = 2 / (period + 1);
+ let previous = values[0];
+ const result = [previous];
+
+ for (let i = 1; i < values.length; i++) {
+  previous = (values[i] - previous) * multiplier + previous;
+  result.push(previous);
+ }
+ return result;
+}
+
+// RSI 14 avec lissage de Wilder
+function calculateRSI(values, period = 14) {
+ if (values.length <= period) return null;
+
+ let gains = 0;
+ let losses = 0;
+
+ for (let i = 1; i <= period; i++) {
+  const change = values[i] - values[i - 1];
+  if (change > 0) gains += change;
+  else losses -= change;
+ }
+
+ let averageGain = gains / period;
+ let averageLoss = losses / period;
+
+ for (let i = period + 1; i < values.length; i++) {
+  const change = values[i] - values[i - 1];
+  const gain = Math.max(change, 0);
+  const loss = Math.max(-change, 0);
+
+  averageGain = (averageGain * (period - 1) + gain) / period;
+  averageLoss = (averageLoss * (period - 1) + loss) / period;
+ }
+
+ if (averageLoss === 0) return averageGain === 0 ? 50 : 100;
+
+ const rs = averageGain / averageLoss;
+ return 100 - (100 / (1 + rs));
+}
+
+// MACD 12, 26, 9
+function calculateMACD(values) {
+ if (values.length < 35) return null;
+
+ const ema12 = emaSeries(values, 12);
+ const ema26 = emaSeries(values, 26);
+
+ const macdLine = values.map((_, i) => ema12[i] - ema26[i]);
+ const signalLine = emaSeries(macdLine, 9);
+
+ const last = macdLine.length - 1;
+
+ return {
+  macd: macdLine[last],
+  signal: signalLine[last],
+  histogram: macdLine[last] - signalLine[last]
+ };
+}
+
+// Analyse technique complète
+function analyzeHistory(values) {
+ // Twelve Data renvoie les données de la plus récente
+ // à la plus ancienne : on inverse l'ordre.
+ const chronological = [...values].reverse();
+
+ const closes = chronological.map(v => Number(v.close));
+
+ if (closes.some(v => !Number.isFinite(v) || v <= 0)) {
+  throw new Error("Données historiques invalides.");
+ }
+
+ const price = closes[closes.length - 1];
+ const rsi = calculateRSI(closes);
+ const mm20 = sma(closes, 20);
+ const mm50 = sma(closes, 50);
+ const macd = calculateMACD(closes);
+
+ if (rsi === null || mm20 === null || mm50 === null || !macd) {
+  throw new Error("Pas assez de données pour les indicateurs.");
+ }
+
+ let signal = "Surveillance";
+ let explanation = "Les indicateurs ne sont pas suffisamment alignés.";
+
+ if (
+  price > mm20 &&
+  mm20 > mm50 &&
+  macd.macd > macd.signal &&
+  rsi >= 50 &&
+  rsi < 70
+ ) {
+  signal = "Achat potentiel";
+  explanation = "Tendance haussière et indicateurs plutôt favorables.";
+ } else if (
+  (price < mm50 && macd.macd < macd.signal) ||
+  rsi >= 70
+ ) {
+  signal = "Prudence";
+  explanation = "Plusieurs signaux invitent à la prudence.";
+ }
+
+ return { price, rsi, mm20, mm50, macd, signal, explanation };
+}
+
+async function scan() {
+ const asset = document.getElementById("asset").value;
+
+ const symbols = {
+  "Apple": "AAPL",
+  "Nvidia": "NVDA",
+  "TotalEnergies": "TTE"
  };
 
- const symbol=symbols[asset];
+ const symbol = symbols[asset];
 
- if(!symbol){
+ if (!symbol) {
   alert("Le symbole de cet ETF doit encore être configuré.");
   return;
  }
 
- document.getElementById("scanResult").innerHTML=
-  "<p>Récupération du cours réel...</p>";
+ const result = document.getElementById("scanResult");
+ result.innerHTML = "<p>Récupération des données boursières...</p>";
 
- try{
-  const response=await fetch(
-   "https://bourse-pilot-api.rdb688ts4n.workers.dev/quote?symbol="+symbol
+ try {
+  // Récupération du cours
+  const quoteResponse = await fetch(
+   API + "/quote?symbol=" + symbol
   );
 
-  const data=await response.json();
+  const quote = await quoteResponse.json();
+  const marketPrice = Number(quote.close);
 
-  console.log("Réponse Twelve Data :",data);
+  if (
+   !quoteResponse.ok ||
+   !Number.isFinite(marketPrice) ||
+   marketPrice <= 0
+  ) {
+   throw new Error(quote.message || "Cours indisponible.");
+  }
 
-  console.log("PRIX REÇU :",data.close);
-const marketPrice=Number(data.close);
-
-if(!response.ok || !Number.isFinite(marketPrice) || marketPrice<=0){
- throw new Error(data.message || data.code || "Cours indisponible");
-}
-
-  pending={
-   asset:asset,
-   price:marketPrice,
-   currency:data.currency || "USD"
+  pending = {
+   asset,
+   price: marketPrice,
+   currency: quote.currency || "USD"
   };
 
-  document.getElementById("scanResult").innerHTML=
-   '<p><strong>'+asset+'</strong></p>'+
-   '<p>Dernier cours : '+pending.price.toFixed(2)+' '+pending.currency+'</p>'+
-   '<p class="status">Signal : Surveillance</p>'+
-   '<p class="small">Cours récupéré via Twelve Data. Pas un conseil d’investissement.</p>'+
-   '<button onclick="approve()">Valider un achat virtuel</button>';
+  // TotalEnergies : historique non configuré
+  if (symbol === "TTE") {
+   pending.signal = "Analyse indisponible";
 
- }catch(error){
-  pending=null;
-  document.getElementById("scanResult").innerHTML=
-   "<p>Impossible de récupérer le cours : "+error.message+"</p>";
+   result.innerHTML =
+    "<p><strong>" + asset + "</strong></p>" +
+    "<p>Dernier cours : " +
+    marketPrice.toFixed(2) + " " + pending.currency + "</p>" +
+    "<p class='status'>Analyse technique indisponible pour le moment.</p>" +
+    "<p class='small'>L'historique de cet actif n'est pas encore connecté.</p>";
+
+   return;
+  }
+
+  // Récupération de l'historique
+  const historyResponse = await fetch(
+   API + "/history?symbol=" + symbol
+  );
+
+  const history = await historyResponse.json();
+
+  if (
+   !historyResponse.ok ||
+   !Array.isArray(history.values) ||
+   history.values.length < 50
+  ) {
+   throw new Error("Historique insuffisant ou indisponible.");
+  }
+
+  const analysis = analyzeHistory(history.values);
+
+  // Le cours affiché reste celui de /quote
+  const signal = analysis.signal;
+
+  pending.signal = signal;
+  pending.analysis = analysis;
+
+  let signalColor = "#e6ae45";
+
+  if (signal === "Achat potentiel") signalColor = "#35c98a";
+  if (signal === "Prudence") signalColor = "#f07171";
+
+  result.innerHTML =
+   "<p><strong>" + asset + "</strong></p>" +
+   "<p>Dernier cours : " +
+   marketPrice.toFixed(2) + " " + pending.currency + "</p>" +
+
+   "<div class='card signal'>" +
+   "<p style='color:" + signalColor + ";font-weight:bold'>" +
+   "Signal : " + signal + "</p>" +
+   "<p class='small'>" + analysis.explanation + "</p>" +
+   "</div>" +
+
+   "<p><strong>Indicateurs techniques</strong></p>" +
+   "<p>RSI (14) : " + formatNumber(analysis.rsi) + "</p>" +
+   "<p>MACD : " + formatNumber(analysis.macd.macd) + "</p>" +
+   "<p>Signal MACD : " + formatNumber(analysis.macd.signal) + "</p>" +
+   "<p>MM20 : " + formatNumber(analysis.mm20) + "</p>" +
+   "<p>MM50 : " + formatNumber(analysis.mm50) + "</p>" +
+
+   "<p class='small'>Analyse calculée à partir de l'historique journalier. " +
+   "Les signaux sont indicatifs et ne garantissent aucun résultat.</p>" +
+
+   "<button onclick='approve()'>Valider un achat virtuel</button>";
+
+ } catch (error) {
+  pending = null;
+  result.innerHTML =
+   "<p>Impossible de réaliser l'analyse : " +
+   error.message + "</p>";
  }
 }
 
+function approve() {
+ if (!pending) return;
 
-function approve(){
- if(!pending)return;
- const risk=Number(document.getElementById("risk").value);
- if(!Number.isFinite(risk)||risk<=0||risk>5){
+ const risk = Number(document.getElementById("risk").value);
+
+ if (!Number.isFinite(risk) || risk < 0.1 || risk > 5) {
   alert("Choisis un risque entre 0,1 % et 5 %.");
   return;
  }
- const amount=capital*risk/100;
- if(amount>capital){
+
+ const amount = capital * risk / 100;
+
+ if (amount > capital) {
   alert("Capital insuffisant.");
   return;
  }
-positions.push({asset:pending.asset,price:pending.price,currency:pending.currency,amount:amount}); 
- capital-=amount;
- pending=null;
- document.getElementById("scanResult").innerHTML="<p class='status'>Ordre virtuel validé.</p>";
+
+ positions.push({
+  asset: pending.asset,
+  price: pending.price,
+  currency: pending.currency,
+  amount: amount,
+  signal: pending.signal || "Surveillance"
+ });
+
+ capital -= amount;
+ pending = null;
+
+ document.getElementById("scanResult").innerHTML =
+  "<p class='status'>Ordre virtuel validé.</p>";
+
  update();
 }
 
-function update(){
- document.getElementById("capital").textContent=euro(capital);
- document.getElementById("positions").textContent=positions.length;
- const portfolio=document.getElementById("portfolio");
- if(positions.length===0){
-  portfolio.textContent="Aucune position pour le moment.";
+function update() {
+ document.getElementById("capital").textContent = euro(capital);
+ document.getElementById("positions").textContent = positions.length;
+
+ const portfolio = document.getElementById("portfolio");
+
+ if (positions.length === 0) {
+  portfolio.textContent = "Aucune position pour le moment.";
   return;
  }
- portfolio.innerHTML=positions.map((p,i)=>
-  '<div class="card"><strong>'+p.asset+'</strong>'+
-  '<p class="small">Dernier cours : '+p.price.toFixed(2)+' '+(p.currency || "USD")+'</p>'+
-  '<p>Montant simulé : '+euro(p.amount)+'</p>'+
-  '<button class="danger" onclick="closePosition('+i+')">Clôturer</button></div>'
+
+ portfolio.innerHTML = positions.map((p, i) =>
+  '<div class="card"><strong>' + p.asset + '</strong>' +
+  '<p class="small">Dernier cours : ' +
+  p.price.toFixed(2) + ' ' + (p.currency || "USD") + '</p>' +
+  '<p>Signal au moment de l’achat : ' + p.signal + '</p>' +
+  '<p>Montant simulé : ' + euro(p.amount) + '</p>' +
+  '<button class="danger" onclick="closePosition(' + i + ')">Clôturer</button></div>'
  ).join("");
 }
 
-function closePosition(i){
- capital+=positions[i].amount;
- positions.splice(i,1);
+function closePosition(i) {
+ capital += positions[i].amount;
+ positions.splice(i, 1);
  update();
 }
+
 </script>
 </body>
 </html>
