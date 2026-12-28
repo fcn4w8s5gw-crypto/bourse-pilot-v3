@@ -115,8 +115,12 @@ function saveAnalysis(asset, analysis) {
   asset: asset,
   date: new Date().toLocaleString("fr-FR"),
   price: analysis.price,
-  rsi: analysis.rsi,
-  signal: analysis.signal
+rsi: analysis.rsi,
+macd: analysis.macd.macd,
+macdSignal: analysis.macd.signal,
+mm20: analysis.mm20,
+mm50: analysis.mm50,
+signal: analysis.signal
  });
 
  analyses = analyses.slice(0, 20);
