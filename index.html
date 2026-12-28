@@ -300,33 +300,90 @@ async function scan() {
   pending.signal = signal;
   pending.analysis = analysis;
 
-  let signalColor = "#e6ae45";
+  
+const rsiText =
+ analysis.rsi < 30 ? "Zone de survente" :
+ analysis.rsi > 70 ? "Zone de surachat" :
+ "Zone neutre";
 
-  if (signal === "Achat potentiel") signalColor = "#35c98a";
-  if (signal === "Prudence") signalColor = "#f07171";
+const rsiColor =
+ analysis.rsi < 30 ? "#35c98a" :
+ analysis.rsi > 70 ? "#f07171" :
+ "#e6ae45";
 
-  result.innerHTML =
-   "<p><strong>" + asset + "</strong></p>" +
-   "<p>Dernier cours : " +
-   marketPrice.toFixed(2) + " " + pending.currency + "</p>" +
+const macdText =
+ analysis.macd.macd > analysis.macd.signal
+ ? "Amélioration"
+ : "Affaiblissement";
 
-   "<div class='card signal'>" +
-   "<p style='color:" + signalColor + ";font-weight:bold'>" +
-   "Signal : " + signal + "</p>" +
-   "<p class='small'>" + analysis.explanation + "</p>" +
-   "</div>" +
+const macdColor =
+ analysis.macd.macd > analysis.macd.signal
+ ? "#35c98a"
+ : "#f07171";
 
-   "<p><strong>Indicateurs techniques</strong></p>" +
-   "<p>RSI (14) : " + formatNumber(analysis.rsi) + "</p>" +
-   "<p>MACD : " + formatNumber(analysis.macd.macd) + "</p>" +
-   "<p>Signal MACD : " + formatNumber(analysis.macd.signal) + "</p>" +
-   "<p>MM20 : " + formatNumber(analysis.mm20) + "</p>" +
-   "<p>MM50 : " + formatNumber(analysis.mm50) + "</p>" +
+const mm20Text =
+ marketPrice > analysis.mm20
+ ? "Cours au-dessus"
+ : "Cours en dessous";
 
-   "<p class='small'>Analyse calculée à partir de l'historique journalier. " +
-   "Les signaux sont indicatifs et ne garantissent aucun résultat.</p>" +
+const mm50Text =
+ marketPrice > analysis.mm50
+ ? "Cours au-dessus"
+ : "Cours en dessous";
 
-   "<button onclick='approve()'>Valider un achat virtuel</button>";
+const trendText =
+ marketPrice > analysis.mm20 &&
+ analysis.mm20 > analysis.mm50
+ ? "Haussière"
+ : marketPrice < analysis.mm20 &&
+ analysis.mm20 < analysis.mm50
+ ? "Baissière"
+ : "Mitigée";
+
+const trendColor =
+ trendText === "Haussière" ? "#35c98a" :
+ trendText === "Baissière" ? "#f07171" :
+ "#e6ae45";
+
+let signalColor = "#e6ae45";
+if (signal === "Achat potentiel") signalColor = "#35c98a";
+if (signal === "Prudence") signalColor = "#f07171";
+
+result.innerHTML =
+ "<div class='card signal'>" +
+ "<p style='font-size:13px;color:#9eacc1'>ANALYSE DE " + asset.toUpperCase() + "</p>" +
+ "<h2 style='margin:8px 0;color:" + signalColor + "'>" + signal + "</h2>" +
+ "<p class='small'>" + analysis.explanation + "</p>" +
+ "<p><strong>Dernier cours :</strong> " +
+ marketPrice.toFixed(2) + " " + pending.currency + "</p>" +
+ "</div>" +
+
+ "<div class='card'>" +
+ "<h3>Comprendre le marché</h3>" +
+
+ "<p><strong>Tendance générale</strong><br>" +
+ "<span style='color:" + trendColor + "'>" + trendText + "</span></p>" +
+
+ "<p><strong>RSI : " + analysis.rsi.toFixed(2) + "</strong><br>" +
+ "<span style='color:" + rsiColor + "'>" + rsiText + "</span></p>" +
+
+ "<p><strong>MACD</strong><br>" +
+ "<span style='color:" + macdColor + "'>" + macdText + "</span></p>" +
+
+ "<p><strong>Moyenne mobile 20 jours</strong><br>" +
+ mm20Text + " (" + analysis.mm20.toFixed(2) + ")</p>" +
+
+ "<p><strong>Moyenne mobile 50 jours</strong><br>" +
+ mm50Text + " (" + analysis.mm50.toFixed(2) + ")</p>" +
+ "</div>" +
+
+ "<div class='card'>" +
+ "<h3>Notre conclusion</h3>" +
+ "<p>" + analysis.explanation + "</p>" +
+ "<p class='small'>Indicateurs indicatifs, sans garantie de résultat.</p>" +
+ "<button onclick='approve()'>Valider un achat virtuel</button>" +
+ "</div>";
+
 
  } catch (error) {
   pending = null;
