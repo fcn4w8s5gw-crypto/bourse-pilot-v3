@@ -123,7 +123,8 @@ async function scan(){
 
   console.log("Réponse Twelve Data :",data);
 
-  const marketPrice=Number(data.close);
+  console.log("PRIX REÇU :",data.close);
+const marketPrice=Number(data.close);
 
 if(!response.ok || !Number.isFinite(marketPrice) || marketPrice<=0){
  throw new Error(data.message || data.code || "Cours indisponible");
