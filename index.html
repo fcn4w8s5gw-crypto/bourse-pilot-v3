@@ -337,7 +337,7 @@ async function scan() {
 
   pending.signal = signal;
   pending.analysis = analysis;
-
+saveAnalysis(asset, analysis);
   
 const rsiText =
  analysis.rsi < 30 ? "Zone de survente" :
